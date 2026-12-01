@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My health record | SMART Patient App</title>
+  <title>My insurance cards | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     :root {
       --text: #1a1a1a;
       --muted: #4a4a4a;
-      --line: #d0d0d0;
+      --line: #c9c9c9;
       --panel: #f5f5f5;
       --link: #0b57d0;
+      --medical: #0f4c81;
+      --pharmacy: #1d6b47;
       --error-text: #8a1f1f;
       --error-bg: #fdecec;
     }
@@ -24,35 +26,48 @@
       color: var(--text);
       background: #fff;
     }
-    header, main { max-width: 42rem; margin: 0 auto; padding: 0 1rem; }
+    header, main { max-width: 44rem; margin: 0 auto; padding: 0 1rem; }
     header {
       display: flex; justify-content: space-between; align-items: center;
       gap: 1rem; padding-top: 1rem; padding-bottom: 1rem;
       border-bottom: 1px solid var(--line);
     }
     header p { margin: 0; font-weight: 600; }
-    h1 { font-size: 1.6rem; margin: 1.5rem 0 1rem; }
+    h1 { font-size: 1.6rem; margin: 1.5rem 0 0.5rem; }
     h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
     a { color: var(--link); }
     a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+    .status, .note { color: var(--muted); }
+    .note { font-size: 0.95rem; }
 
-    /* Identity: label and value on one row, stacked on narrow screens. */
-    .identity {
-      display: grid; grid-template-columns: max-content 1fr;
-      gap: 0.4rem 1.25rem; margin: 0; padding: 1rem;
-      background: var(--panel); border-radius: 6px;
+    /* One insurance card. The colored band carries a text label too,
+       so medical vs pharmacy never depends on color alone. */
+    .card {
+      border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+      margin: 0 0 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
-    .identity dt { font-weight: 600; }
-    .identity dd { margin: 0; }
+    .card-band {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem 1rem; color: #fff;
+    }
+    .card.medical .card-band { background: var(--medical); }
+    .card.pharmacy .card-band { background: var(--pharmacy); }
+    .card-band h3 { margin: 0; font-size: 1.15rem; }
+    .card-kind { font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card-body { padding: 1rem; }
+    .card dl {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem 1.25rem; margin: 0;
+    }
+    .card dt { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    .card dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .card dd.id { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 1.05rem; }
+    .card .missing { font-style: italic; font-weight: 400; color: var(--muted); font-family: inherit; }
+    .card h4 { font-size: 0.95rem; margin: 1.1rem 0 0.4rem; }
+    .card ul { margin: 0; padding-left: 1.2rem; }
+    .card-foot { border-top: 1px solid var(--line); background: var(--panel); padding: 0.6rem 1rem; font-size: 0.9rem; color: var(--muted); }
 
-    table { width: 100%; border-collapse: collapse; }
-    caption { text-align: left; color: var(--muted); padding-bottom: 0.5rem; }
-    th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-    thead th { font-size: 0.95rem; color: var(--muted); }
-    .value { font-weight: 600; font-variant-numeric: tabular-nums; }
-    .not-recorded { font-style: italic; color: var(--muted); font-weight: 400; }
-
-    .status { color: var(--muted); }
+    .claims { margin: 0; padding-left: 1.2rem; }
     .error {
       color: var(--error-text); background: var(--error-bg);
       border-left: 4px solid var(--error-text); padding: 0.75rem 1rem;
@@ -60,9 +75,12 @@
     .error::before { content: "Error: "; font-weight: 700; }
 
     @media (max-width: 30rem) {
-      .identity { grid-template-columns: 1fr; gap: 0 0; }
-      .identity dd { margin-bottom: 0.5rem; }
-      th, td { padding: 0.55rem 0.3rem; }
+      .card dl { grid-template-columns: 1fr; }
+    }
+    @media print {
+      header, #sign-out { display: none; }
+      .card { break-inside: avoid; box-shadow: none; }
+      .card-band { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     }
   </style>
 </head>
@@ -73,11 +91,11 @@
   </header>
 
   <main>
-    <h1 id="page-title">My health record</h1>
+    <h1>My insurance cards</h1>
 
     <section id="signed-out" aria-labelledby="signed-out-heading">
       <h2 id="signed-out-heading">You are signed out</h2>
-      <p>Sign in as a patient in the SMART sandbox to see your record.</p>
+      <p>Sign in as a patient in the SMART sandbox to see your medical and pharmacy insurance cards.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -87,49 +105,45 @@
     <p id="loading" class="status" role="status" hidden>Loading your record…</p>
 
     <section id="record" hidden>
-      <section aria-labelledby="identity-heading">
-        <h2 id="identity-heading">About you</h2>
-        <dl class="identity">
-          <dt>Name</dt><dd id="name"></dd>
-          <dt>Gender</dt><dd id="gender"></dd>
-          <dt>Birth date</dt><dd id="birth-date"></dd>
-          <dt>Age</dt><dd id="age"></dd>
-        </dl>
+      <p id="member-line" class="note"></p>
+
+      <section aria-labelledby="medical-heading">
+        <h2 id="medical-heading">Medical insurance</h2>
+        <p id="medical-status" class="status" role="status">Loading…</p>
+        <div id="medical-cards"></div>
       </section>
 
-      <section aria-labelledby="results-heading">
-        <h2 id="results-heading">Recent results</h2>
-        <p id="results-status" class="status" role="status">Loading recent results…</p>
-        <table id="results-table" hidden>
-          <caption>Most recent value for each result</caption>
-          <thead>
-            <tr><th scope="col">Result</th><th scope="col">Value</th><th scope="col">Date</th></tr>
-          </thead>
-          <tbody id="results-body"></tbody>
-        </table>
+      <section aria-labelledby="pharmacy-heading">
+        <h2 id="pharmacy-heading">Pharmacy insurance</h2>
+        <p id="pharmacy-status" class="status" role="status">Loading…</p>
+        <div id="pharmacy-cards"></div>
       </section>
+
+      <section id="claims-section" aria-labelledby="claims-heading" hidden>
+        <h2 id="claims-heading">Insurance named on your recent claims</h2>
+        <p class="note">These are not insurance cards. Claims list the payer name only, not member ID, group or pharmacy numbers.</p>
+        <ul id="claims-list" class="claims"></ul>
+      </section>
+
+      <p class="note">This page shows what your health plan reported to the sandbox. It is not proof of coverage. Call your plan to confirm benefits.</p>
     </section>
 
     <p id="error" class="error" role="alert" hidden></p>
   </main>
 
   <script>
-    var LOINC = "http://loinc.org";
-
-    // The four rows on the page. Blood pressure has a panel code plus the
-    // two component codes it may arrive as instead.
-    var ROWS = [
-      { label: "Height", code: "8302-2" },
-      { label: "Blood pressure", panel: "85354-9", systolic: "8480-6", diastolic: "8462-4" },
-      { label: "HDL", code: "2085-9" },
-      { label: "LDL", code: "13457-7" }
-    ];
+    var CLASS_SYSTEM = "http://terminology.hl7.org/CodeSystem/coverage-class";
+    var RX_CLASSES = ["rxbin", "rxpcn", "rxgroup", "rxid"];
+    // ActCode for a drug-only policy. A Coverage with this type is a
+    // pharmacy card only. Any other type is treated as medical.
+    var PHARMACY_ONLY_TYPES = ["DRUGPOL"];
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     // fhirclient keeps its session under SMART_KEY. If it is there, a reload
     // after sign-in should show "Loading" instead of flashing the sign-in links.
     var mayBeSignedIn = cameBackFromAuth || !!sessionStorage.getItem("SMART_KEY");
+    var patient = null;
 
     if (mayBeSignedIn) {
       show("signed-out", false);
@@ -138,9 +152,10 @@
 
     FHIR.oauth2.ready()
       .then(function (client) {
-        return client.patient.read().then(function (patient) {
-          showIdentity(patient);
-          return loadResults(client);
+        return client.patient.read().then(function (result) {
+          patient = result;
+          showMember(patient);
+          return loadCoverage(client);
         });
       })
       .catch(function (error) {
@@ -157,188 +172,356 @@
       location.href = "./";
     });
 
-    // Fills "About you" from the Patient resource the sandbox returned.
-    // Reads Patient.name, Patient.gender and Patient.birthDate.
-    // The student should see a name, gender, birth date and age, or
-    // "Not recorded" for any field the sandbox left empty.
-    function showIdentity(patient) {
+    // Shows who the cards belong to. Reads Patient.name and Patient.birthDate.
+    // The student should see one line like "Cards for Ana Ruiz · born Mar 5, 1980".
+    function showMember(patient) {
       show("loading", false);
       show("signed-out", false);
       show("record", true);
       show("sign-out", true);
       var name = formatName(patient);
-      setText("name", name);
-      setText("gender", patient.gender ? capitalize(patient.gender) : "Not recorded");
-      setText("birth-date", patient.birthDate ? formatDate(patient.birthDate) : "Not recorded");
-      setText("age", formatAge(patient.birthDate));
-      document.title = name + " | My health record";
+      setText("member-line", "Cards for " + name
+        + (patient.birthDate ? " · born " + formatDate(patient.birthDate) : ""));
+      document.title = name + " | My insurance cards";
     }
 
-    // Requests Observation?patient=<signed-in id>&code=<one LOINC code> once
-    // for each code on the page, newest first. The id comes from the
-    // authorized client, never a hardcoded value.
-    // The student should see the four rows fill in, the "no matching
-    // observations" message, or a plain-language error. The identity above
-    // stays on screen in every case.
-    function loadResults(client) {
-      var patientId = client.patient.id;
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
-      return Promise.all(codes.map(function (code) {
-        return searchByCode(client, patientId, code);
-      })).then(function (lists) {
-        var byCode = {};
-        codes.forEach(function (code, i) { byCode[code] = lists[i]; });
-        renderResults(byCode);
-      }).catch(function (error) {
-        setText("results-status", "");
-        showError("We could not load your results. " + plainMessage(error)
-          + " Your identity above is still correct. If you signed in before this update, sign out and sign in again.");
-      });
-    }
-
-    // Requests one search: Observation for this patient with one LOINC code.
-    // _sort=-date asks the server for newest first; mostRecent() re-checks
-    // the dates in case the server ignores the sort.
-    // Returns a list of Observation resources (possibly empty). A failed
-    // request is passed up so the page can show an error, not a fake empty list.
-    function searchByCode(client, patientId, code) {
-      var url = "Observation?patient=" + encodeURIComponent(patientId)
-        + "&code=" + encodeURIComponent(LOINC + "|" + code)
-        + "&_sort=-date&_count=10";
+    // Requests Coverage?patient=<signed-in id>&_include=Coverage:payor.
+    // The id comes from the authorized client, never a hardcoded value.
+    // _include asks the server to send the payer Organization too, for the
+    // plan name and customer service phone.
+    // The student should see medical and pharmacy cards, an empty state for
+    // either, or a plain-language error. The member line stays on screen.
+    function loadCoverage(client) {
+      var url = "Coverage?patient=" + encodeURIComponent(client.patient.id)
+        + "&_include=Coverage:payor&_count=50";
       return client.request(url).then(function (bundle) {
-        return ((bundle && bundle.entry) || [])
-          .map(function (entry) { return entry.resource; })
-          .filter(function (resource) { return resource && resource.resourceType === "Observation"; });
-      });
-    }
-
-    // Builds the results table from the search results.
-    // The student should see one row per result. A row with no data says
-    // "Not recorded". If none of the four have data, the table is replaced
-    // by a message that the sandbox patient has no matching observations.
-    function renderResults(byCode) {
-      var rows = ROWS.map(function (row) {
-        return row.panel ? bloodPressureRow(row, byCode) : quantityRow(row, byCode[row.code]);
-      });
-
-      var anyData = rows.some(function (row) { return row.found; });
-      if (!anyData) {
-        setText("results-status", "This sandbox patient has no matching observations for height, blood pressure, HDL or LDL.");
-        return;
-      }
-
-      var body = document.getElementById("results-body");
-      body.textContent = "";
-      rows.forEach(function (row) {
-        var tr = document.createElement("tr");
-        var th = document.createElement("th");
-        th.scope = "row";
-        th.textContent = row.label;
-        var value = document.createElement("td");
-        var span = document.createElement("span");
-        span.className = row.text ? "value" : "value not-recorded";
-        span.textContent = row.text || "Not recorded";
-        value.appendChild(span);
-        var date = document.createElement("td");
-        date.textContent = row.date ? formatDate(row.date) : "—";
-        if (!row.date) date.setAttribute("aria-label", "No date");
-        tr.append(th, value, date);
-        body.appendChild(tr);
-      });
-      setText("results-status", "");
-      show("results-status", false);
-      show("results-table", true);
-    }
-
-    // Height, HDL, LDL. Reads Observation.valueQuantity.value and .unit
-    // from the newest result. The student should see e.g. "172.4 cm".
-    function quantityRow(row, list) {
-      var latest = mostRecent(list);
-      return {
-        label: row.label,
-        found: !!latest,
-        text: latest ? formatQuantity(latest.valueQuantity) : "",
-        date: latest ? resultDate(latest) : ""
-      };
-    }
-
-    // Blood pressure. First tries the panel (85354-9) and reads systolic
-    // 8480-6 and diastolic 8462-4 from Observation.component[].valueQuantity.
-    // If there is no panel, uses separate systolic and diastolic
-    // Observations instead. The student should see e.g. "118/76 mmHg".
-    function bloodPressureRow(row, byCode) {
-      var panel = mostRecent(byCode[row.panel]);
-      var systolic, diastolic, date;
-      if (panel) {
-        systolic = componentQuantity(panel, row.systolic);
-        diastolic = componentQuantity(panel, row.diastolic);
-        date = resultDate(panel);
-      } else {
-        var sys = mostRecent(byCode[row.systolic]);
-        var dia = mostRecent(byCode[row.diastolic]);
-        systolic = sys && sys.valueQuantity;
-        diastolic = dia && dia.valueQuantity;
-        date = (sys && resultDate(sys)) || (dia && resultDate(dia)) || "";
-        panel = sys || dia;
-      }
-      var text = "";
-      if (hasValue(systolic) && hasValue(diastolic)) {
-        text = systolic.value + "/" + diastolic.value + " " + displayUnit(systolic.unit || systolic.code || diastolic.unit || "");
-      }
-      return { label: row.label, found: !!panel, text: text.trim(), date: date || "" };
-    }
-
-    // Finds the component whose code matches, inside a panel Observation.
-    // Reads Observation.component[].code.coding[].code and returns its valueQuantity.
-    function componentQuantity(observation, code) {
-      var match = (observation.component || []).filter(function (component) {
-        return ((component.code && component.code.coding) || []).some(function (coding) {
-          return coding.code === code;
+        var resources = ((bundle && bundle.entry) || []).map(function (e) { return e.resource; }).filter(Boolean);
+        var coverages = resources.filter(function (r) { return r.resourceType === "Coverage"; });
+        var orgs = {};
+        resources.forEach(function (r) {
+          if (r.resourceType === "Organization" && r.id) orgs["Organization/" + r.id] = r;
         });
+        renderCards(sortCoverages(coverages), orgs);
+        if (!coverages.length) return loadClaimsFallback(client);
+      }).catch(function (error) {
+        setText("medical-status", "");
+        setText("pharmacy-status", "");
+        showError("We could not load your insurance. " + plainMessage(error)
+          + " If you signed in before this update, sign out and sign in again.");
+      });
+    }
+
+    // Splits each Coverage into a medical card, a pharmacy card, or both.
+    // Pharmacy: Coverage.type is DRUGPOL, or Coverage.class has rxbin,
+    // rxpcn, rxgroup or rxid (many medical cards print these too).
+    // Medical: every Coverage that is not a drug-only policy.
+    // The student should see one card per plan in each section, or a
+    // message that none is on file.
+    function renderCards(coverages, orgs) {
+      var medical = coverages.filter(function (c) { return !isPharmacyOnly(c); });
+      var pharmacy = coverages.filter(function (c) { return isPharmacyOnly(c) || hasRxClass(c); });
+
+      var medicalBox = document.getElementById("medical-cards");
+      var pharmacyBox = document.getElementById("pharmacy-cards");
+      medicalBox.textContent = "";
+      pharmacyBox.textContent = "";
+      medical.forEach(function (c) { medicalBox.appendChild(medicalCard(c, orgs)); });
+      pharmacy.forEach(function (c) { pharmacyBox.appendChild(pharmacyCard(c, orgs)); });
+
+      setText("medical-status", medical.length ? "" : "No medical insurance card on file for this sandbox patient.");
+      show("medical-status", !medical.length);
+      setText("pharmacy-status", pharmacy.length ? "" : (medical.length
+        ? "No pharmacy card on file. Your plan did not report RxBIN or RxPCN. Ask your plan or pharmacy for them."
+        : "No pharmacy insurance card on file for this sandbox patient."));
+      show("pharmacy-status", !pharmacy.length);
+    }
+
+    // Front of a medical card. Reads Coverage.payor (via the included
+    // Organization), class plan/group/network, identifier type MB or
+    // subscriberId, dependent, relationship, period, order and
+    // costToBeneficiary. The student should see the plan, member and
+    // group IDs, dates and copays, with "Not listed" for anything missing.
+    function medicalCard(coverage, orgs) {
+      var org = payerOrg(coverage, orgs);
+      var fields = [
+        ["Member", formatName(patient), false],
+        ["Member ID", memberId(coverage), true],
+        ["Group number", classValue(coverage, "group"), true],
+        ["Plan", className(coverage, "plan"), false],
+        ["Network", className(coverage, "network"), false],
+        ["Subscriber", subscriberLine(coverage), false],
+        ["Coverage type", codeText(coverage.type), false],
+        ["Effective", periodText(coverage.period), false]
+      ];
+      var card = buildCard("medical", "Medical", payerName(coverage, org), coverage, fields);
+      appendCopays(card.body, coverage);
+      appendContact(card.root, org);
+      return card.root;
+    }
+
+    // Front of a pharmacy card. Reads Coverage.class rxbin, rxpcn, rxgroup
+    // and rxid (NCPDP pharmacy card fields), plus the payer.
+    // The student should see RxBIN, RxPCN, RxGrp and Rx ID, with
+    // "Not listed" when the plan left one out.
+    function pharmacyCard(coverage, orgs) {
+      var org = payerOrg(coverage, orgs);
+      var fields = [
+        ["Member", formatName(patient), false],
+        ["Rx ID", classValue(coverage, "rxid"), true],
+        ["RxBIN", classValue(coverage, "rxbin"), true],
+        ["RxPCN", classValue(coverage, "rxpcn"), true],
+        ["RxGrp", classValue(coverage, "rxgroup"), true],
+        ["Effective", periodText(coverage.period), false]
+      ];
+      var card = buildCard("pharmacy", "Pharmacy", payerName(coverage, org), coverage, fields);
+      if (!isPharmacyOnly(coverage)) {
+        var note = document.createElement("p");
+        note.className = "note";
+        note.textContent = "Pharmacy details come from the same plan as your medical card.";
+        card.body.appendChild(note);
+      }
+      appendContact(card.root, org);
+      return card.root;
+    }
+
+    // Shared card layout: colored band with the payer and a text label
+    // (Medical or Pharmacy, Primary or Secondary, status), then a list of
+    // labeled fields.
+    function buildCard(kind, kindLabel, title, coverage, fields) {
+      var root = document.createElement("article");
+      root.className = "card " + kind;
+      var band = document.createElement("div");
+      band.className = "card-band";
+      var h3 = document.createElement("h3");
+      h3.textContent = title;
+      var tag = document.createElement("span");
+      tag.className = "card-kind";
+      tag.textContent = [kindLabel, orderLabel(coverage.order), statusLabel(coverage.status)].filter(Boolean).join(" · ");
+      band.append(h3, tag);
+      root.setAttribute("aria-label", kindLabel + " insurance card, " + title);
+
+      var body = document.createElement("div");
+      body.className = "card-body";
+      var dl = document.createElement("dl");
+      fields.forEach(function (field) {
+        var wrap = document.createElement("div");
+        var dt = document.createElement("dt");
+        dt.textContent = field[0];
+        var dd = document.createElement("dd");
+        if (field[1]) {
+          dd.textContent = field[1];
+          if (field[2]) dd.className = "id";
+        } else {
+          dd.textContent = "Not listed";
+          dd.className = "missing";
+        }
+        wrap.append(dt, dd);
+        dl.appendChild(wrap);
+      });
+      body.appendChild(dl);
+      root.append(band, body);
+      return { root: root, body: body };
+    }
+
+    // Copays and coinsurance. Reads Coverage.costToBeneficiary[].type and
+    // valueMoney or valueQuantity. The student should see lines like
+    // "Primary care visit: $25". Nothing is shown if the plan sent none.
+    function appendCopays(body, coverage) {
+      var costs = (coverage.costToBeneficiary || []).map(function (cost) {
+        var label = codeText(cost.type) || "Cost";
+        var value = cost.valueMoney ? formatMoney(cost.valueMoney)
+          : (cost.valueQuantity ? (cost.valueQuantity.value + (cost.valueQuantity.unit === "%" ? "%" : " " + (cost.valueQuantity.unit || ""))).trim() : "");
+        return value ? label + ": " + value : "";
+      }).filter(Boolean);
+      if (!costs.length) return;
+      var h4 = document.createElement("h4");
+      h4.textContent = "Your costs";
+      var ul = document.createElement("ul");
+      costs.forEach(function (text) {
+        var li = document.createElement("li");
+        li.textContent = text;
+        ul.appendChild(li);
+      });
+      body.append(h4, ul);
+    }
+
+    // Back of the card: customer service phone. Reads the payer
+    // Organization's contact[].telecom, then telecom. Hidden if none.
+    function appendContact(root, org) {
+      var phone = orgPhone(org);
+      if (!phone) return;
+      var foot = document.createElement("p");
+      foot.className = "card-foot";
+      foot.textContent = "Member services: " + phone;
+      root.appendChild(foot);
+    }
+
+    // Only runs when the Coverage search succeeded but returned nothing.
+    // Requests ExplanationOfBenefit?patient=<id>, newest first, and reads
+    // insurance[].coverage: a contained Coverage's payor/type, or the
+    // reference display. The student should see payer names with the date
+    // of the latest claim, clearly labeled as "not insurance cards".
+    // If this search fails or finds nothing, the empty states above stay.
+    function loadClaimsFallback(client) {
+      var url = "ExplanationOfBenefit?patient=" + encodeURIComponent(client.patient.id) + "&_sort=-created&_count=50";
+      return client.request(url).then(function (bundle) {
+        var latest = {};
+        ((bundle && bundle.entry) || []).forEach(function (entry) {
+          var eob = entry.resource;
+          if (!eob || eob.resourceType !== "ExplanationOfBenefit") return;
+          var date = eob.created || (eob.billablePeriod && eob.billablePeriod.start) || "";
+          (eob.insurance || []).forEach(function (ins) {
+            var name = claimPayerName(eob, ins.coverage);
+            if (!name) return;
+            if (!latest[name] || date > latest[name]) latest[name] = date;
+          });
+        });
+        var names = Object.keys(latest);
+        if (!names.length) return;
+        var list = document.getElementById("claims-list");
+        list.textContent = "";
+        names.sort(function (a, b) { return latest[b] > latest[a] ? 1 : -1; }).forEach(function (name) {
+          var li = document.createElement("li");
+          li.textContent = name + (latest[name] ? " — latest claim " + formatDate(latest[name]) : "");
+          list.appendChild(li);
+        });
+        show("claims-section", true);
+      }).catch(function () { /* fallback only; the empty states already explain */ });
+    }
+
+    function claimPayerName(eob, reference) {
+      if (!reference) return "";
+      var name = reference.display || "";
+      if (reference.reference && reference.reference.charAt(0) === "#") {
+        var id = reference.reference.slice(1);
+        var contained = (eob.contained || []).filter(function (r) { return r.id === id; })[0];
+        if (contained) {
+          name = ((contained.payor || [])[0] || {}).display || codeText(contained.type) || name;
+        }
+      }
+      if (/^no[_ ]insurance$/i.test(name)) return "No insurance (self-pay)";
+      return name;
+    }
+
+    // ---------- Field helpers ----------
+
+    function isPharmacyOnly(coverage) {
+      return codes(coverage.type).some(function (code) { return PHARMACY_ONLY_TYPES.indexOf(code) !== -1; });
+    }
+
+    function hasRxClass(coverage) {
+      return RX_CLASSES.some(function (type) { return !!findClass(coverage, type); });
+    }
+
+    // Coverage.class entry whose type code matches, e.g. "group" or "rxbin".
+    function findClass(coverage, type) {
+      return (coverage["class"] || []).filter(function (item) {
+        return codes(item.type).indexOf(type) !== -1;
       })[0];
-      return match && match.valueQuantity;
     }
 
-    // Picks the newest Observation by effectiveDateTime, then
-    // effectivePeriod.start, then issued. Returns null for an empty list.
-    function mostRecent(list) {
-      return (list || []).reduce(function (best, item) {
-        if (!best) return item;
-        return timeOf(item) > timeOf(best) ? item : best;
-      }, null);
+    function classValue(coverage, type) {
+      var item = findClass(coverage, type);
+      return item ? (item.value || "") : "";
     }
 
-    function resultDate(observation) {
-      return observation.effectiveDateTime
-        || (observation.effectivePeriod && observation.effectivePeriod.start)
-        || observation.issued
-        || "";
+    // Plan and network read better by name; fall back to the value.
+    function className(coverage, type) {
+      var item = findClass(coverage, type);
+      if (!item) return "";
+      return item.name ? item.name + (item.value && item.value !== item.name ? " (" + item.value + ")" : "") : (item.value || "");
     }
 
-    function timeOf(observation) {
-      var t = Date.parse(resultDate(observation));
-      return isNaN(t) ? -Infinity : t;
+    // Member ID: Coverage.identifier with type MB (member number) first,
+    // then subscriberId, with the dependent number when present.
+    function memberId(coverage) {
+      var mb = (coverage.identifier || []).filter(function (id) {
+        return codes(id.type).indexOf("MB") !== -1;
+      })[0];
+      if (mb && mb.value) return mb.value;
+      if (!coverage.subscriberId) return "";
+      return coverage.subscriberId + (coverage.dependent ? " (dependent " + coverage.dependent + ")" : "");
     }
 
-    function hasValue(quantity) {
-      return !!quantity && quantity.value != null && quantity.value !== "";
+    function subscriberLine(coverage) {
+      var who = (coverage.subscriber && coverage.subscriber.display)
+        || (coverage.policyHolder && coverage.policyHolder.display) || "";
+      var rel = codes(coverage.relationship)[0];
+      var relText = { self: "You", spouse: "Spouse", child: "Child", parent: "Parent", common: "Partner", other: "Other", injured: "Injured party" }[rel] || codeText(coverage.relationship);
+      if (rel === "self") return "You";
+      if (who && relText) return who + " (you are the " + relText.toLowerCase() + ")";
+      return who || "";
     }
 
-    // Number and unit together, e.g. "48.2 mg/dL". Empty if no value.
-    function formatQuantity(quantity) {
-      if (!hasValue(quantity)) return "";
-      return (quantity.value + " " + displayUnit(quantity.unit || quantity.code || "")).trim();
+    function payerOrg(coverage, orgs) {
+      var ref = ((coverage.payor || [])[0] || {}).reference || "";
+      var key = ref.replace(/^.*?(Organization\/[^/]+)(\/_history.*)?$/, "$1");
+      return orgs[key] || null;
     }
 
-    // Servers often send the UCUM code "mm[Hg]". Patients read "mmHg".
-    function displayUnit(unit) {
-      return unit === "mm[Hg]" ? "mmHg" : unit;
+    function payerName(coverage, org) {
+      return (org && org.name) || ((coverage.payor || [])[0] || {}).display || "Health plan";
+    }
+
+    function orgPhone(org) {
+      if (!org) return "";
+      var telecoms = [];
+      (org.contact || []).forEach(function (c) { telecoms = telecoms.concat(c.telecom || []); });
+      telecoms = telecoms.concat(org.telecom || []);
+      var phone = telecoms.filter(function (t) { return t.system === "phone" && t.value; })[0];
+      return phone ? phone.value : "";
+    }
+
+    function orderLabel(order) {
+      if (order === 1) return "Primary";
+      if (order === 2) return "Secondary";
+      if (order) return "Order " + order;
+      return "";
+    }
+
+    function statusLabel(status) {
+      if (!status || status === "active") return "";
+      return { cancelled: "Cancelled", draft: "Draft", "entered-in-error": "Entered in error" }[status] || status;
+    }
+
+    // Active first, then by Coverage.order (primary before secondary).
+    function sortCoverages(list) {
+      return list.slice().sort(function (a, b) {
+        var aActive = a.status === "active" ? 0 : 1;
+        var bActive = b.status === "active" ? 0 : 1;
+        if (aActive !== bActive) return aActive - bActive;
+        return (a.order || 99) - (b.order || 99);
+      });
+    }
+
+    function periodText(period) {
+      if (!period || (!period.start && !period.end)) return "";
+      if (period.start && period.end) return formatDate(period.start) + " to " + formatDate(period.end);
+      if (period.start) return "Since " + formatDate(period.start);
+      return "Until " + formatDate(period.end);
+    }
+
+    function formatMoney(money) {
+      if (money.value == null) return "";
+      if (!money.currency || money.currency === "USD") return "$" + Number(money.value).toFixed(money.value % 1 ? 2 : 0);
+      return money.value + " " + money.currency;
+    }
+
+    function codes(codeable) {
+      return ((codeable && codeable.coding) || []).map(function (c) { return c.code; }).filter(Boolean);
+    }
+
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
     }
 
     // FHIR name is a list. Prefer the "official" one, then the first.
     // Never assumes given or family exists.
     function formatName(patient) {
-      var names = Array.isArray(patient.name) ? patient.name : [];
+      var names = Array.isArray(patient && patient.name) ? patient.name : [];
       var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
       if (!name) return "Name not recorded";
       if (name.text) return name.text;
@@ -346,20 +529,8 @@
       return (given + " " + (name.family || "")).trim() || "Name not recorded";
     }
 
-    function formatAge(birthDate) {
-      if (!birthDate) return "Not recorded";
-      var parts = birthDate.split("-");
-      var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
-      var today = new Date();
-      var age = today.getFullYear() - year;
-      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
-    }
-
-    // Shows the calendar date only, e.g. "Mar 5, 2019". Uses the date part
-    // of the FHIR string so time zones do not shift it by a day.
+    // Calendar date only, e.g. "Mar 5, 2019". Uses the date part of the
+    // FHIR string so time zones do not shift it by a day.
     function formatDate(value) {
       var match = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(value || "");
       if (!match) return value || "";
@@ -367,10 +538,6 @@
       var date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3] || 1));
       var options = match[3] ? { year: "numeric", month: "short", day: "numeric" } : { year: "numeric", month: "short" };
       return date.toLocaleDateString(undefined, options);
-    }
-
-    function capitalize(text) {
-      return text.charAt(0).toUpperCase() + text.slice(1);
     }
 
     function plainMessage(error) {
