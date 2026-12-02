@@ -72,9 +72,16 @@
     // because the launch type is patient-standalone (the 3 below).
     // A different iss on the query string wins, so the SMART Launcher can
     // still start this same page.
+    // Optional: index.html's "Choose a Sandbox Patient" button sends
+    // ?patient=<id>. Then slot 2 is that patient and slot 5 (skip_login = 1)
+    // skips the sandbox's 10-person login list. Without it, the sandbox shows
+    // its own patient login as before. Only plain FHIR id characters pass.
+    var chosen = new URLSearchParams(location.search).get("patient") || "";
+    var patientId = /^[A-Za-z0-9\-.]{1,64}$/.test(chosen) ? chosen : "";
+
     var launchOptions = [
-      3, "", "", "AUTO",
-      0, 0, 0,
+      3, patientId, "", "AUTO",
+      patientId ? 1 : 0, 0, 0,
       "", "", "", "", "", "", "",
       0, 1, ""
     ];
@@ -85,6 +92,10 @@
 
     // If the redirect has not happened after 8 seconds, offer a way out
     // instead of leaving a spinner on screen.
+    if (patientId) {
+      document.getElementById("message").textContent = "Signing you in as the patient you chose. You'll come right back here to see their cards.";
+    }
+
     var slowTimer = setTimeout(function () {
       document.getElementById("slow").hidden = false;
     }, 8000);
