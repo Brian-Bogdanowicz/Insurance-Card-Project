@@ -3,82 +3,154 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My insurance cards | SMART Patient App</title>
+  <title>My Insurance Cards | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     :root {
-      --text: #1a1a1a;
-      --muted: #4a4a4a;
-      --line: #c9c9c9;
-      --panel: #f5f5f5;
-      --link: #0b57d0;
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --text: #1f1d1a;
+      --muted: #55504a;
+      --line: #e3ddd4;
+      --accent: #b4532a;
+      --accent-dark: #8f3f1d;
+      --accent-soft: #fbeee6;
+      --link: #9a4421;
       --medical: #0f4c81;
       --pharmacy: #1d6b47;
       --error-text: #8a1f1f;
       --error-bg: #fdecec;
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
+    /* Styled elements (buttons, cards) must still disappear when hidden. */
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       font-size: 1.0625rem;
-      line-height: 1.5;
+      line-height: 1.55;
       color: var(--text);
-      background: #fff;
+      background: var(--bg);
     }
-    header, main { max-width: 44rem; margin: 0 auto; padding: 0 1rem; }
+    header, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
     header {
       display: flex; justify-content: space-between; align-items: center;
       gap: 1rem; padding-top: 1rem; padding-bottom: 1rem;
-      border-bottom: 1px solid var(--line);
     }
-    header p { margin: 0; font-weight: 600; }
-    h1 { font-size: 1.6rem; margin: 1.5rem 0 0.5rem; }
-    h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; margin: 0; }
+    .brand svg { flex: none; }
+    h1 { font-size: 1.75rem; line-height: 1.2; margin: 1.25rem 0 0.5rem; }
+    h2 { font-size: 1.25rem; margin: 2.25rem 0 0.75rem; }
+    h3 { font-size: 1.05rem; margin: 0 0 0.25rem; }
     a { color: var(--link); }
-    a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+    a:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     .status, .note { color: var(--muted); }
     .note { font-size: 0.95rem; }
 
-    /* One insurance card. The colored band carries a text label too,
-       so medical vs pharmacy never depends on color alone. */
+    /* Buttons. Real links styled as buttons, so they work without script. */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      min-height: 3rem; padding: 0.7rem 1.3rem; border-radius: 999px;
+      font: inherit; font-weight: 650; text-decoration: none; border: 2px solid transparent;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-secondary { background: var(--surface); color: var(--accent-dark); border-color: var(--accent); }
+    .btn-secondary:hover { background: var(--accent-soft); }
+    .btn-quiet { min-height: 0; padding: 0.35rem 0.8rem; font-size: 0.95rem; }
+
+    /* ---------- Landing page (signed out) ---------- */
+    .hero {
+      display: grid; grid-template-columns: 1.25fr 1fr; gap: 2rem; align-items: center;
+      padding: 1.5rem 0 0.5rem;
+    }
+    .eyebrow {
+      display: inline-block; margin: 0; padding: 0.2rem 0.7rem; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent-dark); font-size: 0.85rem; font-weight: 650;
+    }
+    .hero h1 { font-size: 2rem; margin-top: 0.75rem; text-wrap: balance; }
+    .lead { font-size: 1.15rem; color: var(--muted); margin: 0.5rem 0 1.25rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .reassure { margin: 1rem 0 0; font-size: 0.95rem; color: var(--muted); }
+
+    /* Illustration of a card, so people know what they will get. Marked
+       "Sample" in text, and hidden from screen readers as decoration. */
+    .preview { position: relative; }
+    .preview .card { transform: rotate(-2deg); margin: 0; }
+    .preview .card + .card { position: absolute; inset: auto -0.5rem -1.75rem 1.75rem; transform: rotate(3deg); z-index: -1; opacity: 0.9; }
+    .sample-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
+
+    .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; counter-reset: step; }
+    .steps li, .feature {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem;
+    }
+    .steps li { counter-increment: step; }
+    .steps li::before {
+      content: counter(step); display: inline-grid; place-items: center;
+      width: 2rem; height: 2rem; margin-bottom: 0.5rem; border-radius: 50%;
+      background: var(--accent-soft); color: var(--accent-dark); font-weight: 700;
+    }
+    .steps p, .feature p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .feature .icon { font-size: 1.4rem; line-height: 1; margin-bottom: 0.5rem; display: block; }
+
+    .callout {
+      margin-top: 2.25rem; padding: 1rem 1.2rem; border-radius: var(--radius);
+      background: var(--accent-soft); border: 1px solid #f0d6c6;
+    }
+    .callout h2 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+    .callout p { margin: 0; }
+
+    footer { padding-top: 2rem; padding-bottom: 2rem; color: var(--muted); font-size: 0.9rem; }
+    footer ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+
+    /* ---------- Insurance cards (signed in) ---------- */
     .card {
-      border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
-      margin: 0 0 1.25rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      overflow: hidden; margin: 0 0 1.25rem; box-shadow: 0 2px 8px rgba(60, 40, 20, 0.08);
     }
     .card-band {
       display: flex; justify-content: space-between; align-items: baseline;
-      gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem 1rem; color: #fff;
+      gap: 0.75rem; flex-wrap: wrap; padding: 0.8rem 1rem; color: #fff;
     }
     .card.medical .card-band { background: var(--medical); }
     .card.pharmacy .card-band { background: var(--pharmacy); }
     .card-band h3 { margin: 0; font-size: 1.15rem; }
-    .card-kind { font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card-kind { font-size: 0.85rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; }
     .card-body { padding: 1rem; }
     .card dl {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.75rem 1.25rem; margin: 0;
     }
-    .card dt { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
-    .card dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .card dt { font-size: 0.85rem; color: var(--muted); font-weight: 650; }
+    .card dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .card dd.id { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 1.05rem; }
     .card .missing { font-style: italic; font-weight: 400; color: var(--muted); font-family: inherit; }
     .card h4 { font-size: 0.95rem; margin: 1.1rem 0 0.4rem; }
     .card ul { margin: 0; padding-left: 1.2rem; }
-    .card-foot { border-top: 1px solid var(--line); background: var(--panel); padding: 0.6rem 1rem; font-size: 0.9rem; color: var(--muted); }
+    .card-foot { margin: 0; border-top: 1px solid var(--line); background: #f7f4ef; padding: 0.6rem 1rem; font-size: 0.9rem; color: var(--muted); }
 
     .claims { margin: 0; padding-left: 1.2rem; }
     .error {
       color: var(--error-text); background: var(--error-bg);
-      border-left: 4px solid var(--error-text); padding: 0.75rem 1rem;
+      border-left: 4px solid var(--error-text); padding: 0.75rem 1rem; border-radius: 6px;
     }
     .error::before { content: "Error: "; font-weight: 700; }
 
+    @media (max-width: 40rem) {
+      .hero { grid-template-columns: 1fr; gap: 2.5rem; }
+      .hero h1 { font-size: 1.8rem; }
+      .preview { max-width: 22rem; margin: 0 auto 1rem; }
+      .steps, .features { grid-template-columns: 1fr; }
+      .actions .btn { flex: 1 1 100%; }
+    }
     @media (max-width: 30rem) {
       .card dl { grid-template-columns: 1fr; }
     }
     @media print {
-      header, #sign-out { display: none; }
+      header, footer, #sign-out { display: none; }
+      body { background: #fff; }
       .card { break-inside: avoid; box-shadow: none; }
       .card-band { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     }
@@ -86,41 +158,95 @@
 </head>
 <body>
   <header>
-    <p>SMART Patient App</p>
-    <a href="./" id="sign-out" hidden>Sign out</a>
+    <p class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="2" y="6" width="24" height="16" rx="3" fill="#b4532a"/>
+        <rect x="2" y="10" width="24" height="3" fill="#8f3f1d"/>
+        <rect x="5" y="16" width="9" height="2.5" rx="1" fill="#fbeee6"/>
+      </svg>
+      My Insurance Cards
+    </p>
+    <a href="./" id="sign-out" class="btn btn-secondary btn-quiet" hidden>Sign Out</a>
   </header>
 
   <main>
-    <h1>My insurance cards</h1>
+    <!-- Landing page. Shown until sign-in finishes. -->
+    <div id="signed-out">
+      <section class="hero" aria-labelledby="hero-heading">
+        <div>
+          <p class="eyebrow">Practice App · Synthetic Data</p>
+          <h1 id="hero-heading">Your Insurance Cards, Always with You</h1>
+          <p class="lead">Sign in to see your medical and pharmacy cards in one place: member ID, group number, and the RxBIN and RxPCN your pharmacy asks for.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="./launch.html">Sign In to Get Started</a>
+            <a class="btn btn-secondary" href="./launch/launch.html">Choose a Sandbox Patient</a>
+          </div>
+          <p class="reassure">Takes about a minute. This app only reads your record and never changes it.</p>
+        </div>
 
-    <section id="signed-out" aria-labelledby="signed-out-heading">
-      <h2 id="signed-out-heading">You are signed out</h2>
-      <p>Sign in as a patient in the SMART sandbox to see your medical and pharmacy insurance cards.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
-      </ul>
-    </section>
+        <div class="preview" aria-hidden="true">
+          <div class="card medical">
+            <div class="card-band"><h3>Demo Health Plan</h3><span class="sample-tag">Sample</span></div>
+            <div class="card-body">
+              <dl>
+                <div><dt>Member</dt><dd>Avery Cardtest</dd></div>
+                <div><dt>Member ID</dt><dd class="id">DMO1234567</dd></div>
+                <div><dt>Group Number</dt><dd class="id">GRP0001</dd></div>
+                <div><dt>Plan</dt><dd>Gold PPO</dd></div>
+              </dl>
+            </div>
+          </div>
+          <div class="card pharmacy">
+            <div class="card-band"><h3>Pharmacy</h3><span class="sample-tag">Sample</span></div>
+            <div class="card-body"><dl><div><dt>RxBIN</dt><dd class="id">999999</dd></div></dl></div>
+          </div>
+        </div>
+      </section>
 
-    <p id="loading" class="status" role="status" hidden>Loading your record…</p>
+      <section aria-labelledby="how-heading">
+        <h2 id="how-heading">How It Works</h2>
+        <ol class="steps">
+          <li><h3>Sign In</h3><p>You'll go to the SMART sandbox for a moment to sign in.</p></li>
+          <li><h3>Pick a Patient</h3><p>Choose one of the sandbox's sample patients to sign in as.</p></li>
+          <li><h3>See Your Cards</h3><p>You come right back here with your cards ready to show.</p></li>
+        </ol>
+      </section>
 
-    <section id="record" hidden>
+      <section aria-labelledby="see-heading">
+        <h2 id="see-heading">What You'll See</h2>
+        <div class="features">
+          <div class="feature"><span class="icon" aria-hidden="true">🩺</span><h3>Medical Card</h3><p>Plan, member ID, group number, dates and copays.</p></div>
+          <div class="feature"><span class="icon" aria-hidden="true">💊</span><h3>Pharmacy Card</h3><p>RxBIN, RxPCN, RxGrp and Rx ID for the pharmacy counter.</p></div>
+          <div class="feature"><span class="icon" aria-hidden="true">📞</span><h3>Member Services</h3><p>Your plan's phone number, when the plan provides it.</p></div>
+        </div>
+      </section>
+
+      <aside class="callout" aria-labelledby="practice-heading">
+        <h2 id="practice-heading">This Is a Practice Environment</h2>
+        <p>Every patient here is made up. Please don't enter real names, member IDs or other personal information.</p>
+      </aside>
+    </div>
+
+    <p id="loading" class="status" role="status" hidden>Loading Your Cards…</p>
+
+    <section id="record" hidden aria-labelledby="record-heading">
+      <h1 id="record-heading">My Insurance Cards</h1>
       <p id="member-line" class="note"></p>
 
       <section aria-labelledby="medical-heading">
-        <h2 id="medical-heading">Medical insurance</h2>
+        <h2 id="medical-heading">Medical Insurance</h2>
         <p id="medical-status" class="status" role="status">Loading…</p>
         <div id="medical-cards"></div>
       </section>
 
       <section aria-labelledby="pharmacy-heading">
-        <h2 id="pharmacy-heading">Pharmacy insurance</h2>
+        <h2 id="pharmacy-heading">Pharmacy Insurance</h2>
         <p id="pharmacy-status" class="status" role="status">Loading…</p>
         <div id="pharmacy-cards"></div>
       </section>
 
       <section id="claims-section" aria-labelledby="claims-heading" hidden>
-        <h2 id="claims-heading">Insurance named on your recent claims</h2>
+        <h2 id="claims-heading">Insurance Named on Your Recent Claims</h2>
         <p class="note">These are not insurance cards. Claims list the payer name only, not member ID, group or pharmacy numbers.</p>
         <ul id="claims-list" class="claims"></ul>
       </section>
@@ -130,6 +256,13 @@
 
     <p id="error" class="error" role="alert" hidden></p>
   </main>
+
+  <footer>
+    <ul>
+      <li><a href="./health.html">Health Check</a></li>
+      <li>Built on SMART on FHIR and the CARIN Digital Insurance Card guide</li>
+    </ul>
+  </footer>
 
   <script>
     var CLASS_SYSTEM = "http://terminology.hl7.org/CodeSystem/coverage-class";
@@ -181,8 +314,8 @@
       show("sign-out", true);
       var name = formatName(patient);
       setText("member-line", "Cards for " + name
-        + (patient.birthDate ? " · born " + formatDate(patient.birthDate) : ""));
-      document.title = name + " | My insurance cards";
+        + (patient.birthDate ? " · Born " + formatDate(patient.birthDate) : ""));
+      document.title = name + " | My Insurance Cards";
     }
 
     // Requests Coverage?patient=<signed-in id>&_include=Coverage:payor.
@@ -246,12 +379,12 @@
       var fields = [
         ["Member", formatName(patient), false],
         ["Member ID", memberId(coverage), true],
-        ["Group number", classValue(coverage, "group"), true],
+        ["Group Number", classValue(coverage, "group"), true],
         ["Plan", className(coverage, "plan"), false],
         ["Network", className(coverage, "network"), false],
         ["Subscriber", subscriberLine(coverage), false],
-        ["Coverage type", codeText(coverage.type), false],
-        ["Effective", periodText(coverage.period), false]
+        ["Coverage Type", titleCase(codeText(coverage.type)), false],
+        ["Effective Dates", periodText(coverage.period), false]
       ];
       var card = buildCard("medical", "Medical", payerName(coverage, org), coverage, fields);
       appendCopays(card.body, coverage);
@@ -271,7 +404,7 @@
         ["RxBIN", classValue(coverage, "rxbin"), true],
         ["RxPCN", classValue(coverage, "rxpcn"), true],
         ["RxGrp", classValue(coverage, "rxgroup"), true],
-        ["Effective", periodText(coverage.period), false]
+        ["Effective Dates", periodText(coverage.period), false]
       ];
       var card = buildCard("pharmacy", "Pharmacy", payerName(coverage, org), coverage, fields);
       if (!isPharmacyOnly(coverage)) {
@@ -312,7 +445,7 @@
           dd.textContent = field[1];
           if (field[2]) dd.className = "id";
         } else {
-          dd.textContent = "Not listed";
+          dd.textContent = "Not Listed";
           dd.className = "missing";
         }
         wrap.append(dt, dd);
@@ -328,14 +461,14 @@
     // "Primary care visit: $25". Nothing is shown if the plan sent none.
     function appendCopays(body, coverage) {
       var costs = (coverage.costToBeneficiary || []).map(function (cost) {
-        var label = codeText(cost.type) || "Cost";
+        var label = titleCase(codeText(cost.type)) || "Cost";
         var value = cost.valueMoney ? formatMoney(cost.valueMoney)
           : (cost.valueQuantity ? (cost.valueQuantity.value + (cost.valueQuantity.unit === "%" ? "%" : " " + (cost.valueQuantity.unit || ""))).trim() : "");
         return value ? label + ": " + value : "";
       }).filter(Boolean);
       if (!costs.length) return;
       var h4 = document.createElement("h4");
-      h4.textContent = "Your costs";
+      h4.textContent = "Your Costs";
       var ul = document.createElement("ul");
       costs.forEach(function (text) {
         var li = document.createElement("li");
@@ -352,7 +485,7 @@
       if (!phone) return;
       var foot = document.createElement("p");
       foot.className = "card-foot";
-      foot.textContent = "Member services: " + phone;
+      foot.textContent = "Member Services: " + phone;
       root.appendChild(foot);
     }
 
@@ -382,7 +515,7 @@
         list.textContent = "";
         names.sort(function (a, b) { return latest[b] > latest[a] ? 1 : -1; }).forEach(function (name) {
           var li = document.createElement("li");
-          li.textContent = name + (latest[name] ? " — latest claim " + formatDate(latest[name]) : "");
+          li.textContent = name + (latest[name] ? " — Latest Claim " + formatDate(latest[name]) : "");
           list.appendChild(li);
         });
         show("claims-section", true);
@@ -399,7 +532,7 @@
           name = ((contained.payor || [])[0] || {}).display || codeText(contained.type) || name;
         }
       }
-      if (/^no[_ ]insurance$/i.test(name)) return "No insurance (self-pay)";
+      if (/^no[_ ]insurance$/i.test(name)) return "No Insurance (Self-Pay)";
       return name;
     }
 
@@ -460,7 +593,7 @@
     }
 
     function payerName(coverage, org) {
-      return (org && org.name) || ((coverage.payor || [])[0] || {}).display || "Health plan";
+      return (org && org.name) || ((coverage.payor || [])[0] || {}).display || "Health Plan";
     }
 
     function orgPhone(org) {
@@ -481,7 +614,7 @@
 
     function statusLabel(status) {
       if (!status || status === "active") return "";
-      return { cancelled: "Cancelled", draft: "Draft", "entered-in-error": "Entered in error" }[status] || status;
+      return { cancelled: "Cancelled", draft: "Draft", "entered-in-error": "Entered in Error" }[status] || status;
     }
 
     // Active first, then by Coverage.order (primary before secondary).
@@ -505,6 +638,21 @@
       if (money.value == null) return "";
       if (!money.currency || money.currency === "USD") return "$" + Number(money.value).toFixed(money.value % 1 ? 2 : 0);
       return money.value + " " + money.currency;
+    }
+
+    // Title case for short labels that come from the plan, such as
+    // "primary care visit" -> "Primary Care Visit". Small words stay
+    // lowercase unless first, and anything already in capitals (PPO, HMO)
+    // is left alone.
+    var SMALL_WORDS = ["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "with"];
+    function titleCase(text) {
+      if (!text) return "";
+      return text.split(/(\s+|-|\/)/).map(function (word, i) {
+        if (!/[a-z]/.test(word) || /[A-Z]/.test(word.slice(1))) return word;
+        var lower = word.toLowerCase();
+        if (i > 0 && SMALL_WORDS.indexOf(lower) !== -1) return lower;
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+      }).join("");
     }
 
     function codes(codeable) {
