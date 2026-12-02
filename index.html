@@ -58,6 +58,10 @@
     .btn-primary:hover { background: var(--accent-dark); }
     .btn-secondary { background: var(--surface); color: var(--accent-dark); border-color: var(--accent); }
     .btn-secondary:hover { background: var(--accent-soft); }
+    button.btn { cursor: pointer; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .picker-status { margin: 0.75rem 0 0; font-size: 0.95rem; color: var(--muted); }
+    .picker-status.problem { color: var(--error-text); font-weight: 600; }
     .btn-quiet { min-height: 0; padding: 0.35rem 0.8rem; font-size: 0.95rem; }
 
     /* ---------- Landing page (signed out) ---------- */
@@ -179,8 +183,9 @@
           <p class="lead">Sign in to see your medical and pharmacy cards in one place: member ID, group number, and the RxBIN and RxPCN your pharmacy asks for.</p>
           <div class="actions">
             <a class="btn btn-primary" href="./launch.html">Sign In to Get Started</a>
-            <a class="btn btn-secondary" href="./launch/launch.html">Choose a Sandbox Patient</a>
+            <button class="btn btn-secondary" id="choose-patient" type="button">Choose a Sandbox Patient</button>
           </div>
+          <p id="picker-status" class="picker-status" role="status" hidden></p>
           <p class="reassure">Takes about a minute. This app only reads your record and never changes it.</p>
         </div>
 
@@ -298,6 +303,63 @@
         }
         show("signed-out", true);
       });
+
+    // ---------- Choose a Sandbox Patient ----------
+    // The sandbox's own login list shows only 10 patients. This button opens
+    // SMART's full patient browser in a popup. When a patient is picked, it
+    // sends this page their id, and we start sign-in as that patient through
+    // launch.html?patient=<id>. Everything stays in the repo root, so the
+    // return address after sign-in is always this index.html.
+    var PICKER_ORIGIN = "https://patient-browser.smarthealthit.org";
+
+    document.getElementById("choose-patient").addEventListener("click", function () {
+      var button = this;
+      var popup = window.open(PICKER_ORIGIN + "/index.html?config=r4", "patient-picker", "width=1000,height=700");
+      if (!popup) {
+        pickerStatus("Your browser blocked the patient window. Allow popups for this site, then try again.", true);
+        return;
+      }
+      button.disabled = true;
+      pickerStatus("Pick one patient in the new window, then press its Submit button.", false);
+
+      function onMessage(event) {
+        if (event.origin !== PICKER_ORIGIN || !event.data) return;
+        if (event.data.type === "ready") {
+          popup.postMessage({ type: "config", data: { submitStrategy: "manual", outputMode: "id-list" } }, PICKER_ORIGIN);
+          return;
+        }
+        if (event.data.type !== "result" && event.data.type !== "close") return;
+        finish();
+        var patientId = String(event.data.data || "").split(",")[0].trim();
+        if (!patientId) {
+          pickerStatus("No patient was selected.", false);
+          return;
+        }
+        pickerStatus("Signing in as the selected patient…", false);
+        location.href = "./launch.html?patient=" + encodeURIComponent(patientId);
+      }
+
+      // If the person closes the popup without picking, re-enable the button.
+      var closedCheck = setInterval(function () {
+        if (popup.closed) { finish(); if (!/Signing in/.test(document.getElementById("picker-status").textContent)) pickerStatus("", false); }
+      }, 700);
+
+      function finish() {
+        window.removeEventListener("message", onMessage);
+        clearInterval(closedCheck);
+        try { popup.close(); } catch (e) {}
+        button.disabled = false;
+      }
+
+      window.addEventListener("message", onMessage);
+    });
+
+    function pickerStatus(text, problem) {
+      var node = document.getElementById("picker-status");
+      node.textContent = text;
+      node.className = "picker-status" + (problem ? " problem" : "");
+      node.hidden = !text;
+    }
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
